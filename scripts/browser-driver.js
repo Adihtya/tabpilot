@@ -33,8 +33,7 @@ function dom(page, fn, args) {
 async function wait(page, condition, timeout, selector, loader) {
   const deadline = Date.now()+timeout;
   do {
-    const {frameTree} = await page.command('Page.getFrameTree');
-    if (!loader || frameTree.frame.loaderId===loader) {
+    if (!loader || (await page.command('Page.getFrameTree')).frameTree.frame.loaderId===loader) {
       if (condition==='networkidle' && page.networkIdle()) return;
       if (condition==='load' && await page.evaluate('document.readyState==="complete"')) return;
       if (condition==='domcontentloaded' && await page.evaluate('document.readyState!=="loading"')) return;
@@ -75,10 +74,11 @@ function inspect({target, action, includeText=true, maxElements=100, force=false
     return 'html > '+parts.join(' > ');
   }
   for(const el of document.querySelectorAll(target?.selector||'body *')) {
-    if(!el.getClientRects().length || getComputedStyle(el).visibility==='hidden') continue;
     const role=el.getAttribute('role')||roles[el.tagName]||'generic';
+    if(target?.role && role!==target.role) continue;
+    if(!el.getClientRects().length || getComputedStyle(el).visibility==='hidden') continue;
     const name=el.getAttribute('aria-label')||el.labels?.[0]?.innerText||el.placeholder||(includeText?el.innerText?.trim():'')||'';
-    if(target?.role && role!==target.role || target?.name && name!==target.name) continue;
+    if(target?.name && name!==target.name) continue;
     if(!target && role==='generic' && !name) continue;
     rows.push({el,role,name});
     if(!target && rows.length>=maxElements) break;
@@ -98,6 +98,23 @@ function inspect({target, action, includeText=true, maxElements=100, force=false
   const r=el.getBoundingClientRect(), x=r.x+r.width/2,y=r.y+r.height/2;
   if(!force && (el.matches(':disabled') || !el.contains(document.elementFromPoint(x,y)))) throw Error('Target is disabled or obscured');
   return {x,y};
+}
+export function extractLinks(id, query = '') {
+  return run(id, page => dom(page, search => {
+    const needle = search.trim().toLowerCase();
+    const links = [];
+    for (const anchor of document.querySelectorAll('a[href]')) {
+      const title = (anchor.getAttribute('aria-label') || anchor.textContent.trim() ||
+        anchor.title || anchor.querySelector('img[alt]')?.alt || '').trim();
+      const url = anchor.href;
+      if (typeof url !== 'string') continue;
+      if (title.toLowerCase().includes(needle) || url.toLowerCase().includes(needle)) {
+        if (links.length === 100) return {links, truncated: true};
+        links.push({title, url});
+      }
+    }
+    return {links, truncated: false};
+  }, query));
 }
 export function snapshot(id,options={}) {return run(id,page=>dom(page,inspect,options));}
 export function click(id,target,{force=false}={}) {

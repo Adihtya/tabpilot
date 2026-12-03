@@ -20,6 +20,15 @@ const server = new Server(
 
 // Tool definitions
 const TOOLS = [
+  {
+    name: 'browser_extract_links',
+    description: 'Return up to 100 page links with titles and absolute URLs. Optionally filter by case-insensitive text in the title or URL.',
+    inputSchema: {
+      type: 'object',
+      properties: { session_id: { type: 'string' }, query: { type: 'string' } },
+      required: ['session_id']
+    }
+  },
   {name:'browser_tabs',description:'List existing tabs at an explicitly selected local browser endpoint',inputSchema:{type:'object',properties:{endpoint:{type:'string'}},required:['endpoint']}},
   {name:'browser_attach',description:'Attach to the selected existing tab; close disconnects the controller',inputSchema:{type:'object',properties:{endpoint:{type:'string'},target_id:{type:'string'}},required:['endpoint','target_id']}},
   {
@@ -152,6 +161,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         break;
       case 'browser_open':
         result = await driver.open(args.url, { waitUntil: args.wait_until, sessionId: args.session_id });
+        break;
+
+      case 'browser_extract_links':
+        result = await driver.extractLinks(args.session_id, args.query);
         break;
 
       case 'browser_snapshot':

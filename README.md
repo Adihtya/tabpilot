@@ -4,6 +4,8 @@ A portable, local-first browser automation skill that lets AI agents operate a b
 
 ## Features
 
+- **Link extraction via MCP**: Ask for links matching a title or URL with `browser_extract_links`. It returns up to 100 matches from the current page in one call.
+
 - **6 core actions**: `open`, `snapshot`, `click`, `type`, `press_key`, `wait_for`
 - **2 bonus actions**: `scroll`, `screenshot`
 - **Status codes**: `completed`, `needs_login`, `ambiguous_target`, `outcome_unknown`
