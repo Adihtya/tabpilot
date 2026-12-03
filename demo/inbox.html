@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo Inbox</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+    .container { max-width: 800px; margin: 0 auto; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
+    .header { background: #1a73e8; color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { margin: 0; font-size: 1.5rem; }
+    .user-info { display: flex; align-items: center; gap: 12px; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; background: white; color: #1a73e8; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .toolbar { padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; gap: 12px; }
+    .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 500; }
+    .btn-primary { background: #1a73e8; color: white; }
+    .btn-secondary { background: #f1f3f4; color: #3c4043; }
+    .search-box { flex: 1; max-width: 300px; padding: 8px 12px; border: 1px solid #dadce0; border-radius: 4px; font-size: 14px; }
+    .email-list { list-style: none; padding: 0; margin: 0; }
+    .email-item { padding: 16px 20px; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: background 0.15s; }
+    .email-item:hover { background: #f8f9fa; }
+    .email-item.unread { background: #f8f9fa; font-weight: 500; }
+    .email-checkbox { width: 20px; height: 20px; }
+    .email-sender { flex: 0 0 180px; font-weight: 500; }
+    .email-subject { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .email-time { flex: 0 0 80px; text-align: right; color: #5f6368; font-size: 13px; }
+    .thread-view { display: none; padding: 20px; }
+    .thread-view.active { display: block; }
+    .thread-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #eee; }
+    .thread-meta { display: flex; flex-direction: column; gap: 4px; }
+    .thread-subject { font-size: 1.25rem; font-weight: 500; }
+    .thread-from { color: #5f6368; }
+    .thread-date { color: #5f6368; font-size: 13px; }
+    .thread-actions { display: flex; gap: 8px; }
+    .message { padding: 16px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 16px; background: #fafafa; }
+    .message-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; color: #5f6368; }
+    .message-from { font-weight: 500; color: #202124; }
+    .message-time { }
+    .message-body { line-height: 1.5; }
+    .compose-box { display: none; margin-top: 20px; padding: 20px; border: 1px solid #eee; border-radius: 8px; background: white; }
+    .compose-box.active { display: block; }
+    .compose-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .compose-title { font-weight: 500; }
+    .compose-field { margin-bottom: 12px; }
+    .compose-field label { display: block; margin-bottom: 4px; font-size: 13px; color: #5f6368; }
+    .compose-field textarea { width: 100%; min-height: 120px; padding: 12px; border: 1px solid #dadce0; border-radius: 4px; font-family: inherit; font-size: 14px; resize: vertical; }
+    .compose-field textarea:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 0 2px rgba(26,115,232,0.2); }
+    .draft-badge { background: #fff3cd; color: #856404; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    .saved-indicator { color: #137333; font-size: 13px; margin-top: 8px; display: none; }
+    .saved-indicator.visible { display: inline-flex; align-items: center; gap: 4px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Demo Inbox</h1>
+      <div class="user-info">
+        <span>Signed in as: you@example.com</span>
+        <div class="avatar">Y</div>
+      </div>
+    </div>
+
+    <div class="toolbar" role="toolbar">
+      <button class="btn btn-primary" id="composeBtn" role="button" aria-label="Compose">Compose</button>
+      <button class="btn btn-secondary" id="refreshBtn" role="button" aria-label="Refresh">Refresh</button>
+      <input type="text" class="search-box" id="searchBox" placeholder="Search mail" role="searchbox" aria-label="Search mail">
+    </div>
+
+    <!-- Email List View -->
+    <ul class="email-list" id="emailList" role="listbox" aria-label="Email messages">
+      <!-- Older invitation from Priya -->
+      <li class="email-item unread" data-thread="priya-old" data-sender="Priya Sharma" data-subject="Meeting invitation: Project kickoff" data-time="Yesterday" role="option" tabindex="0">
+        <input type="checkbox" class="email-checkbox" aria-label="Select">
+        <span class="email-sender">Priya Sharma</span>
+        <span class="email-subject">Meeting invitation: Project kickoff</span>
+        <span class="email-time">Yesterday</span>
+      </li>
+      <!-- Newer unrelated message -->
+      <li class="email-item" data-thread="unrelated" data-sender="Newsletter" data-subject="Weekly digest: Top 10 articles" data-time="Today" role="option" tabindex="0">
+        <input type="checkbox" class="email-checkbox" aria-label="Select">
+        <span class="email-sender">Newsletter</span>
+        <span class="email-subject">Weekly digest: Top 10 articles</span>
+        <span class="email-time">Today</span>
+      </li>
+      <!-- Priya's latest meeting invitation (the target) -->
+      <li class="email-item unread" data-thread="priya-latest" data-sender="Priya Sharma" data-subject="Meeting invitation: Q4 planning" data-time="2 hours ago" role="option" tabindex="0">
+        <input type="checkbox" class="email-checkbox" aria-label="Select">
+        <span class="email-sender">Priya Sharma</span>
+        <span class="email-subject">Meeting invitation: Q4 planning</span>
+        <span class="email-time">2 hours ago</span>
+      </li>
+    </ul>
+
+    <!-- Thread View -->
+    <div class="thread-view" id="threadView" role="region" aria-label="Email thread">
+      <div class="thread-header">
+        <div class="thread-meta">
+          <span class="thread-subject" id="threadSubject"></span>
+          <span class="thread-from" id="threadFrom"></span>
+          <span class="thread-date" id="threadDate"></span>
+        </div>
+        <div class="thread-actions">
+          <button class="btn btn-secondary" id="backBtn" role="button" aria-label="Back to inbox">Back to inbox</button>
+          <button class="btn btn-primary" id="replyBtn" role="button" aria-label="Reply">Reply</button>
+        </div>
+      </div>
+
+      <div id="messages" role="log" aria-label="Messages"></div>
+
+      <!-- Compose/Reply Box -->
+      <div class="compose-box" id="composeBox" role="region" aria-label="Compose reply">
+        <div class="compose-header">
+          <span class="compose-title" id="composeTitle">Reply</span>
+          <button class="btn btn-secondary" id="cancelCompose" role="button" aria-label="Cancel">Cancel</button>
+        </div>
+        <div class="compose-field">
+          <label>To: <span id="composeTo"></span></label>
+          <textarea id="composeBody" placeholder="Type your reply..." role="textbox" aria-label="Reply body"></textarea>
+        </div>
+        <div class="compose-actions">
+          <button class="btn btn-primary" id="saveDraft" role="button" aria-label="Save as draft">Save as draft</button>
+          <button class="btn btn-secondary" id="sendBtn" role="button" aria-label="Send">Send</button>
+        </div>
+        <span class="saved-indicator" id="savedIndicator" aria-live="polite">✓ Draft saved</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Thread data
+    const threads = {
+      'priya-old': {
+        subject: 'Meeting invitation: Project kickoff',
+        from: 'Priya Sharma <priya@example.com>',
+        date: 'Yesterday, 2:30 PM',
+        messages: [
+          { from: 'Priya Sharma', time: 'Yesterday, 2:30 PM', body: 'Hi team,\n\nPlease join us for the project kickoff meeting on Monday at 10 AM. We\'ll discuss the roadmap, assign roles, and set milestones.\n\nCalendar invite attached.\n\nBest,\nPriya' }
+        ]
+      },
+      'unrelated': {
+        subject: 'Weekly digest: Top 10 articles',
+        from: 'Newsletter <newsletter@techblog.com>',
+        date: 'Today, 8:00 AM',
+        messages: [
+          { from: 'Newsletter', time: 'Today, 8:00 AM', body: 'Here are this week\'s top articles:\n\n1. AI trends in 2024\n2. React performance tips\n3. Database optimization...' }
+        ]
+      },
+      'priya-latest': {
+        subject: 'Meeting invitation: Q4 planning',
+        from: 'Priya Sharma <priya@example.com>',
+        date: 'Today, 10:15 AM',
+        messages: [
+          { from: 'Priya Sharma', time: 'Today, 10:15 AM', body: 'Hi everyone,\n\nOur Q4 planning meeting is scheduled for this Thursday at 2 PM. We\'ll review Q3 results, discuss budget allocation, and set priorities for the next quarter.\n\nPlease confirm your availability.\n\nThanks,\nPriya' }
+        ]
+      }
+    };
+
+    // Draft storage (simulated localStorage)
+    const DRAFT_KEY = 'demo-inbox-drafts';
+
+    function getDrafts() {
+      try {
+        return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function saveDrafts(drafts) {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
+    }
+
+    function getDraft(threadId) {
+      return getDrafts()[threadId] || null;
+    }
+
+    function setDraft(threadId, body) {
+      const drafts = getDrafts();
+      drafts[threadId] = { body, timestamp: Date.now() };
+      saveDrafts(drafts);
+    }
+
+    // DOM elements
+    const emailList = document.getElementById('emailList');
+    const threadView = document.getElementById('threadView');
+    const threadSubject = document.getElementById('threadSubject');
+    const threadFrom = document.getElementById('threadFrom');
+    const threadDate = document.getElementById('threadDate');
+    const messagesEl = document.getElementById('messages');
+    const composeBox = document.getElementById('composeBox');
+    const composeTitle = document.getElementById('composeTitle');
+    const composeTo = document.getElementById('composeTo');
+    const composeBody = document.getElementById('composeBody');
+    const savedIndicator = document.getElementById('savedIndicator');
+    let currentThreadId = null;
+
+    // Render email list - click handler on li elements
+    emailList.addEventListener('click', (e) => {
+      const item = e.target.closest('.email-item');
+      if (item && !e.target.classList.contains('email-checkbox')) {
+        openThread(item.dataset.thread);
+      }
+    });
+
+    // Also handle keyboard activation
+    emailList.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const item = e.target.closest('.email-item');
+        if (item && !e.target.classList.contains('email-checkbox')) {
+          e.preventDefault();
+          openThread(item.dataset.thread);
+        }
+      }
+    });
+
+    function openThread(threadId) {
+      currentThreadId = threadId;
+      const thread = threads[threadId];
+      threadSubject.textContent = thread.subject;
+      threadFrom.textContent = thread.from;
+      threadDate.textContent = thread.date;
+
+      // Render messages
+      messagesEl.innerHTML = thread.messages.map(msg => `
+        <div class="message">
+          <div class="message-header">
+            <span class="message-from">${msg.from}</span>
+            <span class="message-time">${msg.time}</span>
+          </div>
+          <div class="message-body">${msg.body.replace(/\n/g, '<br>')}</div>
+        </div>
+      `).join('');
+
+      // Check for existing draft
+      const draft = getDraft(threadId);
+      if (draft) {
+        composeBody.value = draft.body;
+        savedIndicator.classList.add('visible');
+      } else {
+        composeBody.value = '';
+        savedIndicator.classList.remove('visible');
+      }
+
+      emailList.classList.add('hidden');
+      threadView.classList.add('active');
+    }
+
+    // Back to inbox
+    document.getElementById('backBtn').addEventListener('click', () => {
+      threadView.classList.remove('active');
+      emailList.classList.remove('hidden');
+      composeBox.classList.remove('active');
+    });
+
+    // Reply button
+    document.getElementById('replyBtn').addEventListener('click', () => {
+      const thread = threads[currentThreadId];
+      composeTitle.textContent = 'Reply';
+      composeTo.textContent = thread.from.match(/<(.+)>/)?.[1] || thread.from;
+      composeBox.classList.add('active');
+      composeBody.focus();
+    });
+
+    // Compose new
+    document.getElementById('composeBtn').addEventListener('click', () => {
+      currentThreadId = 'new';
+      composeTitle.textContent = 'New Message';
+      composeTo.textContent = '';
+      composeBody.value = '';
+      composeBox.classList.add('active');
+      composeBody.focus();
+    });
+
+    // Cancel compose
+    document.getElementById('cancelCompose').addEventListener('click', () => {
+      composeBox.classList.remove('active');
+    });
+
+    // Save draft
+    document.getElementById('saveDraft').addEventListener('click', () => {
+      if (currentThreadId && currentThreadId !== 'new') {
+        const body = composeBody.value.trim();
+        if (body) {
+          setDraft(currentThreadId, body);
+          savedIndicator.classList.add('visible');
+        }
+      }
+    });
+
+    // Send (do nothing for demo)
+    document.getElementById('sendBtn').addEventListener('click', () => {
+      alert('Sending is disabled in this demo. Use "Save as draft" instead.');
+    });
+
+    // Refresh
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      location.reload();
+    });
+
+    // Search (basic filter)
+    document.getElementById('searchBox').addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      document.querySelectorAll('.email-item').forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.style.display = text.includes(query) ? 'flex' : 'none';
+      });
+    });
+
+    // Initialize: check for existing drafts on load
+    Object.keys(threads).forEach(threadId => {
+      const draft = getDraft(threadId);
+      if (draft) {
+        // Mark thread as having draft (optional visual indicator)
+      }
+    });
+  </script>
+</body>
+</html>

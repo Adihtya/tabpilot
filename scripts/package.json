@@ -1,0 +1,21 @@
+{
+  "name": "browser-automation-driver",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Local Chromium browser controller using the Chrome DevTools Protocol",
+  "main": "browser-driver.js",
+  "bin": {
+    "browser-automation": "cli.js",
+    "browser-automation-mcp": "mcp-server.js"
+  },
+  "scripts": {
+    "test": "node cli.js doctor",
+    "mcp": "node mcp-server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
